@@ -123,6 +123,11 @@ void Application::Init(const std::string &aRestListenAddress, int aRestListenPor
 {
     CoprocessorType type;
 
+    // Set up signal handlers before initializing other components.
+    signal(SIGTERM, HandleSignal); // allow quitting elegantly
+    signal(SIGINT, HandleSignal);  // ... also on SIGINT
+    signal(SIGPIPE, SIG_IGN);      // avoid exiting on SIGPIPE
+
     mHost.Init();
 
     type = mHost.GetCoprocessorType();
