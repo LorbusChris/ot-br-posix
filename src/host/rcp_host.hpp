@@ -233,6 +233,12 @@ public:
 #ifndef OTBR_PRODUCT_NAME
     otError SetVendorModel(const char *aVendorModel) override;
 #endif
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    otError SetMdnsLocalHostName(const char *aName) override;
+#endif
+#if OTBR_ENABLE_TREL
+    otError SetTrelEnabled(bool aEnabled) override;
+#endif
 
     CoprocessorType GetCoprocessorType(void) override { return OT_COPROCESSOR_RCP; }
 
@@ -287,6 +293,9 @@ private:
     otError SetOtbrAndOtLogLevel(otbrLogLevel aLevel);
 
     void ReapplyInstanceSettings(void);
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    otError ApplyMdnsLocalHostName(const char *aName);
+#endif
 
     otInstance *mInstance;
 
@@ -329,6 +338,14 @@ private:
 #ifndef OTBR_PRODUCT_NAME
     bool        mIsVendorModelSet = false;
     std::string mVendorModel;
+#endif
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    bool        mIsMdnsLocalHostNameSet = false;
+    std::string mMdnsLocalHostName;
+#endif
+#if OTBR_ENABLE_TREL
+    bool mIsTrelEnabledSet = false;
+    bool mTrelEnabled      = false;
 #endif
 };
 

@@ -414,6 +414,24 @@ otError NcpHost::SetVendorModel(const char *aVendorModel)
 }
 #endif
 
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+otError NcpHost::SetMdnsLocalHostName(const char *aName)
+{
+    // TODO: Implement SetMdnsLocalHostName under NCP mode.
+    OTBR_UNUSED_VARIABLE(aName);
+    return OT_ERROR_NOT_IMPLEMENTED;
+}
+#endif
+
+#if OTBR_ENABLE_TREL
+otError NcpHost::SetTrelEnabled(bool aEnabled)
+{
+    // TODO: Implement SetTrelEnabled under NCP mode.
+    OTBR_UNUSED_VARIABLE(aEnabled);
+    return OT_ERROR_NOT_IMPLEMENTED;
+}
+#endif
+
 void NcpHost::Process(const MainloopContext &aMainloop)
 {
     mSpinelDriver.Process(&aMainloop);

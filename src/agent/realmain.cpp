@@ -98,6 +98,12 @@ enum
 #ifndef OTBR_PRODUCT_NAME
     OTBR_OPT_MODEL_NAME,
 #endif
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    OTBR_OPT_MDNS_HOSTNAME,
+#endif
+#if OTBR_ENABLE_TREL
+    OTBR_OPT_TREL,
+#endif
 };
 
 #if !OTBR_ENABLE_PLATFORM_RESET_EXIT
@@ -124,6 +130,12 @@ static const struct option kOptions[] = {
 #endif
 #ifndef OTBR_PRODUCT_NAME
     {"model-name", required_argument, nullptr, OTBR_OPT_MODEL_NAME},
+#endif
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    {"mdns-hostname", required_argument, nullptr, OTBR_OPT_MDNS_HOSTNAME},
+#endif
+#if OTBR_ENABLE_TREL
+    {"trel", optional_argument, nullptr, OTBR_OPT_TREL},
 #endif
     {0, 0, 0, 0}};
 
@@ -191,6 +203,13 @@ static void PrintHelp(const char *aProgramName)
 #endif
 #ifndef OTBR_PRODUCT_NAME
     fprintf(stderr, "     --model-name           Model Name.\n");
+#endif
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    fprintf(stderr,
+            "     --mdns-hostname        Local host name of the OpenThread mDNS module (default: generated).\n");
+#endif
+#if OTBR_ENABLE_TREL
+    fprintf(stderr, "     --trel                 Whether or not to enable TREL (default: build-time default).\n");
 #endif
     fprintf(stderr, "\n");
     fprintf(stderr, "%s", otSysGetRadioUrlHelpString());
@@ -263,6 +282,13 @@ static int realmain(int argc, char *argv[])
     std::vector<const char *> radioUrls;
     std::vector<const char *> backboneInterfaceNames;
     long                      parseResult;
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    const char *mdnsHostName = nullptr;
+#endif
+#if OTBR_ENABLE_TREL
+    // -1 when not given: the build-time default applies.
+    int trelEnabled = -1;
+#endif
 
 #ifdef OTBR_VENDOR_NAME
     const char *vendorName = OTBR_VENDOR_NAME;
@@ -351,6 +377,24 @@ static int realmain(int argc, char *argv[])
         case OTBR_OPT_DATA_PATH:
             dataPath = optarg;
             break;
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+        case OTBR_OPT_MDNS_HOSTNAME:
+            mdnsHostName = optarg;
+            break;
+#endif
+#if OTBR_ENABLE_TREL
+        case OTBR_OPT_TREL:
+            if (optarg == nullptr)
+            {
+                trelEnabled = 1;
+            }
+            else
+            {
+                VerifyOrExit(ParseInteger(optarg, parseResult), ret = EXIT_FAILURE);
+                trelEnabled = (parseResult != 0) ? 1 : 0;
+            }
+            break;
+#endif
 
         default:
             PrintHelp(argv[0]);
@@ -442,6 +486,18 @@ static int realmain(int argc, char *argv[])
         }
 #else
         OT_UNUSED_VARIABLE(productName);
+#endif
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+        if (mdnsHostName != nullptr && app.GetHost().GetCoprocessorType() == OT_COPROCESSOR_RCP)
+        {
+            SuccessOrExit(app.GetHost().SetMdnsLocalHostName(mdnsHostName), ret = EXIT_FAILURE);
+        }
+#endif
+#if OTBR_ENABLE_TREL
+        if (trelEnabled >= 0 && app.GetHost().GetCoprocessorType() == OT_COPROCESSOR_RCP)
+        {
+            SuccessOrExit(app.GetHost().SetTrelEnabled(trelEnabled != 0), ret = EXIT_FAILURE);
+        }
 #endif
 
         app.SetErrorCondition(errorCondition);

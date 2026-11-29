@@ -402,6 +402,37 @@ public:
     virtual otError SetVendorModel(const char *aVendorModel) = 0;
 #endif
 
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    /**
+     * This method sets the local host name of the OpenThread mDNS module.
+     *
+     * The name is applied again whenever the OpenThread instance is replaced, for example by a factory reset.
+     *
+     * @param[in] aName   The local host name.
+     *
+     * @retval OT_ERROR_NONE             Successfully set the local host name.
+     * @retval OT_ERROR_INVALID_ARGS     @p aName is not a valid host name.
+     * @retval OT_ERROR_INVALID_STATE    otInstance is in invalid state.
+     * @retval OT_ERROR_NOT_IMPLEMENTED  Not implemented.
+     */
+    virtual otError SetMdnsLocalHostName(const char *aName) = 0;
+#endif
+
+#if OTBR_ENABLE_TREL
+    /**
+     * This method enables or disables TREL.
+     *
+     * The state is applied again whenever the OpenThread instance is replaced, for example by a factory reset.
+     *
+     * @param[in] aEnabled   Whether to enable TREL.
+     *
+     * @retval OT_ERROR_NONE             Successfully enabled or disabled TREL.
+     * @retval OT_ERROR_INVALID_STATE    otInstance is in invalid state.
+     * @retval OT_ERROR_NOT_IMPLEMENTED  Not implemented.
+     */
+    virtual otError SetTrelEnabled(bool aEnabled) = 0;
+#endif
+
     /**
      * Initializes the Thread controller.
      */

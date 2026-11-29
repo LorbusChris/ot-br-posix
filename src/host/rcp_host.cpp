@@ -42,6 +42,9 @@
 #include <openthread/dnssd_server.h>
 #include <openthread/link_metrics.h>
 #include <openthread/logging.h>
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+#include <openthread/mdns.h>
+#endif
 #include <openthread/nat64.h>
 #include <openthread/netdiag.h>
 #include <openthread/srp_server.h>
@@ -1145,11 +1148,68 @@ exit:
 }
 #endif
 
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+otError RcpHost::SetMdnsLocalHostName(const char *aName)
+{
+    otError error = OT_ERROR_NONE;
+
+    VerifyOrExit(mInstance != nullptr, error = OT_ERROR_INVALID_STATE);
+    VerifyOrExit(aName != nullptr, error = OT_ERROR_INVALID_ARGS);
+    SuccessOrExit(error = ApplyMdnsLocalHostName(aName));
+    mMdnsLocalHostName      = aName;
+    mIsMdnsLocalHostNameSet = true;
+exit:
+    return error;
+}
+
+otError RcpHost::ApplyMdnsLocalHostName(const char *aName)
+{
+    // The mDNS module takes a host name only while it is disabled, and in auto-enable mode it comes up as soon as the
+    // infrastructure interface is running: disable it for the change and let the auto-enable mode bring it back.
+#if OTBR_ENABLE_BORDER_ROUTING
+    otError error      = OT_ERROR_NONE;
+    bool    autoEnable = otMdnsGetAutoEnableMode(mInstance);
+
+    if (autoEnable && otMdnsIsEnabled(mInstance))
+    {
+        error = otMdnsSetEnabled(mInstance, false, 0);
+    }
+    if (error == OT_ERROR_NONE)
+    {
+        error = otMdnsSetLocalHostName(mInstance, aName);
+    }
+    // Disabling it by hand ended the auto-enable mode; this also enables it again.
+    if (autoEnable)
+    {
+        otMdnsSetAutoEnableMode(mInstance, true);
+    }
+    return error;
+#else
+    return otMdnsSetLocalHostName(mInstance, aName);
+#endif
+}
+#endif
+
+#if OTBR_ENABLE_TREL
+otError RcpHost::SetTrelEnabled(bool aEnabled)
+{
+    otError error = OT_ERROR_NONE;
+
+    VerifyOrExit(mInstance != nullptr, error = OT_ERROR_INVALID_STATE);
+    otTrelSetEnabled(mInstance, aEnabled);
+    mTrelEnabled      = aEnabled;
+    mIsTrelEnabledSet = true;
+exit:
+    return error;
+}
+#endif
+
 void RcpHost::ReapplyInstanceSettings(void)
 {
     // `Reset()` replaces the OpenThread instance. Apply the settings made on the previous instance through the
-    // setters above to the new one, so that the vendor name and model and the MeshCoP service identity survive a
-    // reset (e.g. a factory reset requested through REST or D-Bus) instead of reverting to the defaults.
+    // setters above to the new one, so that the vendor name and model, the MeshCoP service identity, the mDNS local
+    // host name and the TREL state survive a reset (e.g. a factory reset requested through REST or D-Bus) instead of
+    // reverting to the defaults.
 #ifndef OTBR_VENDOR_NAME
     if (mIsVendorNameSet)
     {
@@ -1175,6 +1235,19 @@ void RcpHost::ReapplyInstanceSettings(void)
     {
         otBorderAgentSetVendorTxtData(mInstance, mBorderAgentVendorTxtData.data(),
                                       static_cast<uint16_t>(mBorderAgentVendorTxtData.size()));
+    }
+#endif
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    if (mIsMdnsLocalHostNameSet)
+    {
+        ThreadHelper::LogOpenThreadResult("Re-apply mDNS local host name",
+                                          ApplyMdnsLocalHostName(mMdnsLocalHostName.c_str()));
+    }
+#endif
+#if OTBR_ENABLE_TREL
+    if (mIsTrelEnabledSet)
+    {
+        otTrelSetEnabled(mInstance, mTrelEnabled);
     }
 #endif
 }

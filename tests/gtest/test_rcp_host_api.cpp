@@ -37,11 +37,14 @@
 
 #include <string.h>
 
+#include <openthread/border_routing.h>
 #include <openthread/dataset.h>
 #include <openthread/dataset_ftd.h>
+#include <openthread/instance.h>
 #include <openthread/link.h>
 #include <openthread/mdns.h>
 #include <openthread/netdiag.h>
+#include <openthread/trel.h>
 #include <openthread/platform/radio.h>
 
 #include "common/code_utils.hpp"
@@ -1865,6 +1868,97 @@ TEST(RcpHostApi, ResetKeepsVendorInfoClearedWithNull)
 #ifndef OTBR_PRODUCT_NAME
     EXPECT_STREQ(otThreadGetVendorModel(instance), "");
 #endif
+
+    host.Deinit();
+}
+#endif
+
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+// The local host name given to `otbr-agent` survives `Reset()`, as a factory reset through REST does it.
+TEST(RcpHostApi, MdnsLocalHostNameSurvivesReset)
+{
+    otbr::Host::RcpHost host("wpan0", std::vector<const char *>(), /* aBackboneInterfaceName */ "", /* aDryRun */ false,
+                             /* aEnableAutoAttach */ false);
+    otInstance         *instance;
+
+    host.Init();
+    instance = ot::FakePlatform::CurrentInstance();
+
+    ASSERT_EQ(host.SetMdnsLocalHostName("test-otbr"), OT_ERROR_NONE);
+    EXPECT_STREQ(otMdnsGetLocalHostName(instance), "test-otbr");
+
+    ASSERT_EQ(otInstanceErasePersistentInfo(instance), OT_ERROR_NONE);
+    host.Reset();
+    instance = ot::FakePlatform::CurrentInstance();
+
+    EXPECT_STREQ(otMdnsGetLocalHostName(instance), "test-otbr");
+
+    host.Deinit();
+}
+
+#if OTBR_ENABLE_BORDER_ROUTING
+// In auto-enable mode the mDNS module may be up already: it is brought down for the name and the mode brings it back.
+TEST(RcpHostApi, MdnsLocalHostNameSetWhileEnabledKeepsTheAutoEnableMode)
+{
+    otbr::Host::RcpHost       host("wpan0", std::vector<const char *>(), /* aBackboneInterfaceName */ "",
+                                   /* aDryRun */ false, /* aEnableAutoAttach */ false);
+    otInstance               *instance;
+    static constexpr uint32_t kInfraIfIndex = 1;
+
+    host.Init();
+    instance = ot::FakePlatform::CurrentInstance();
+    // A running infrastructure interface, on which the auto-enable mode brings the mDNS module up.
+    ASSERT_EQ(otBorderRoutingInit(instance, kInfraIfIndex, /* aInfraIfIsRunning */ true), OT_ERROR_NONE);
+    otMdnsSetAutoEnableMode(instance, true);
+    ASSERT_TRUE(otMdnsIsEnabled(instance));
+
+    ASSERT_EQ(host.SetMdnsLocalHostName("test-otbr"), OT_ERROR_NONE);
+
+    EXPECT_STREQ(otMdnsGetLocalHostName(instance), "test-otbr");
+    EXPECT_TRUE(otMdnsGetAutoEnableMode(instance));
+    EXPECT_TRUE(otMdnsIsEnabled(instance));
+
+    host.Deinit();
+}
+#endif
+
+TEST(RcpHostApi, InvalidMdnsLocalHostNameIsRefused)
+{
+    otbr::Host::RcpHost host("wpan0", std::vector<const char *>(), /* aBackboneInterfaceName */ "", /* aDryRun */ false,
+                             /* aEnableAutoAttach */ false);
+
+    // One label longer than the 63 characters DNS allows.
+    const std::string tooLong(64, 'a');
+
+    host.Init();
+
+    EXPECT_EQ(host.SetMdnsLocalHostName(tooLong.c_str()), OT_ERROR_INVALID_ARGS);
+    EXPECT_EQ(host.SetMdnsLocalHostName(nullptr), OT_ERROR_INVALID_ARGS);
+
+    host.Deinit();
+}
+#endif
+
+#if OTBR_ENABLE_TREL
+// The TREL state given to `otbr-agent` survives `Reset()`, over the build-time default the new instance starts with.
+TEST(RcpHostApi, TrelStateSurvivesReset)
+{
+    otbr::Host::RcpHost host("wpan0", std::vector<const char *>(), /* aBackboneInterfaceName */ "", /* aDryRun */ false,
+                             /* aEnableAutoAttach */ false);
+    otInstance         *instance;
+    bool                enabled;
+
+    host.Init();
+    instance = ot::FakePlatform::CurrentInstance();
+    enabled  = !otTrelIsEnabled(instance);
+
+    ASSERT_EQ(host.SetTrelEnabled(enabled), OT_ERROR_NONE);
+    EXPECT_EQ(otTrelIsEnabled(instance), enabled);
+
+    host.Reset();
+    instance = ot::FakePlatform::CurrentInstance();
+
+    EXPECT_EQ(otTrelIsEnabled(instance), enabled);
 
     host.Deinit();
 }

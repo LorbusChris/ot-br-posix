@@ -137,6 +137,12 @@ public:
 #ifndef OTBR_PRODUCT_NAME
     otError SetVendorModel(const char *aVendorModel) override;
 #endif
+#if OTBR_ENABLE_MDNS_OPENTHREAD
+    otError SetMdnsLocalHostName(const char *aName) override;
+#endif
+#if OTBR_ENABLE_TREL
+    otError SetTrelEnabled(bool aEnabled) override;
+#endif
 
     CoprocessorType GetCoprocessorType(void) override { return OT_COPROCESSOR_NCP; }
     const char     *GetCoprocessorVersion(void) override;
